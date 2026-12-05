@@ -1,3 +1,9 @@
+## [0.28.0](https://github.com/inference-gateway/python-sdk/compare/v0.27.0...v0.28.0) (2026-12-05)
+
+### ✨ Features
+
+* sync schemas v1.17.0 and filter models by modality ([#186](https://github.com/inference-gateway/python-sdk/issues/186)) ([704faa0](https://github.com/inference-gateway/python-sdk/commit/704faa011471550d3da160e866cd179f1320948e))
+
 ## [0.27.0](https://github.com/inference-gateway/python-sdk/compare/v0.26.0...v0.27.0) (2026-12-05)
 
 ### ✨ Features
