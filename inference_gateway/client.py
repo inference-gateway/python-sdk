@@ -23,6 +23,8 @@ from inference_gateway.models import (
     CreateResponseRequest,
     CreateSFXRequest,
     CreateSpeechRequest,
+    CreateTranscriptionResponseJson,
+    CreateTranscriptionResponseVerboseJson,
     Decision,
     ImagesResponse,
     ListModelsResponse,
@@ -973,6 +975,77 @@ class InferenceGatewayClient:
         try:
             response = self._make_request("POST", url, params=params, files=files, data=data)
             return ImagesResponse.model_validate(response.json())
+        except ValidationError as e:
+            raise InferenceGatewayValidationError(f"Response validation failed: {e}")
+
+    def create_transcription(
+        self,
+        file: Any,
+        model: str,
+        language: Optional[str] = None,
+        prompt: Optional[str] = None,
+        response_format: Optional[str] = None,
+        temperature: Optional[float] = None,
+        timestamp_granularities: Optional[List[str]] = None,
+        provider: Optional[Union[Provider, str]] = None,
+        **kwargs: Any,
+    ) -> Union[CreateTranscriptionResponseJson, CreateTranscriptionResponseVerboseJson, str]:
+        """Transcribe audio via the OpenAI-compatible Audio API.
+
+        Sends a `multipart/form-data` request to `POST /audio/transcriptions`.
+        `json` and `verbose_json` return a parsed transcription object, while
+        `text`, `srt` and `vtt` return the plain-text body as a string.
+
+        Args:
+            file: The audio to transcribe (bytes, file-like object, or a
+                `(filename, fileobj)` tuple as accepted by requests/httpx)
+            model: Model ID for transcription (e.g. `local/whisper-tiny`)
+            language: Optional ISO-639-1 language of the audio (e.g. `en`)
+            prompt: Optional text to guide the model's style
+            response_format: `json` (default), `verbose_json`, `text`, `srt` or `vtt`
+            temperature: Sampling temperature between 0 and 1
+            timestamp_granularities: `word` and/or `segment`, sent as one form
+                field per value (requires `verbose_json`)
+            provider: Optional provider specification
+            **kwargs: Additional form fields to pass to the API
+
+        Returns:
+            The transcription object for JSON formats, or the text for the others
+
+        Raises:
+            InferenceGatewayAPIError: If the API request fails (a 503 carries
+                `Retry-After` while the local engine is still downloading)
+            InferenceGatewayValidationError: If response validation fails
+        """
+        url = f"{self.base_url}/audio/transcriptions"
+        params = {}
+
+        if provider:
+            provider_value = provider.root if hasattr(provider, "root") else str(provider)
+            params["provider"] = provider_value
+
+        files: Dict[str, Any] = {"file": file}
+
+        data: Dict[str, Any] = {"model": model}
+        if language is not None:
+            data["language"] = language
+        if prompt is not None:
+            data["prompt"] = prompt
+        if response_format is not None:
+            data["response_format"] = response_format
+        if temperature is not None:
+            data["temperature"] = temperature
+        if timestamp_granularities is not None:
+            data["timestamp_granularities"] = list(timestamp_granularities)
+        data.update(kwargs)
+
+        try:
+            response = self._make_request("POST", url, params=params, files=files, data=data)
+            if not response.headers.get("content-type", "").startswith("application/json"):
+                return response.text
+            if response_format == "verbose_json":
+                return CreateTranscriptionResponseVerboseJson.model_validate(response.json())
+            return CreateTranscriptionResponseJson.model_validate(response.json())
         except ValidationError as e:
             raise InferenceGatewayValidationError(f"Response validation failed: {e}")
 

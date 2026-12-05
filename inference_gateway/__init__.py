@@ -31,6 +31,9 @@ from inference_gateway.models import (
     CreateResponseRequest,
     CreateSFXRequest,
     CreateSpeechRequest,
+    CreateTranscriptionRequest,
+    CreateTranscriptionResponseJson,
+    CreateTranscriptionResponseVerboseJson,
     Decision,
     DecisionQuestion,
     FinishReason,
@@ -99,6 +102,8 @@ from inference_gateway.models import (
     TextContentPart,
     Thinking,
     ToolCallExtraContent,
+    TranscriptionSegment,
+    TranscriptionWord,
     Usage,
 )
 
@@ -155,6 +160,11 @@ __all__ = [
     "CreateSpeechRequest",
     "CreateSFXRequest",
     "CreateMusicRequest",
+    "CreateTranscriptionRequest",
+    "CreateTranscriptionResponseJson",
+    "CreateTranscriptionResponseVerboseJson",
+    "TranscriptionWord",
+    "TranscriptionSegment",
     "CreateResponseRequest",
     # Decisions API
     "CreateDecisionRequest",

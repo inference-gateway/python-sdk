@@ -593,6 +593,14 @@ with open("speech.mp3", "wb") as f:
     f.write(audio)
 ```
 
+`create_transcription` sends the audio as `multipart/form-data` to `POST /audio/transcriptions` and returns a `CreateTranscriptionResponseJson` (or `CreateTranscriptionResponseVerboseJson` for `verbose_json`) - `text`, `srt` and `vtt` return the plain string:
+
+```python
+with open("speech.wav", "rb") as f:
+    transcription = client.create_transcription(f, model="local/whisper-tiny")
+print(transcription.text)
+```
+
 > **Note:** The gateway must run with `AUDIO_ENABLED=true` and route to a provider with audio support (for example `openai`, `elevenlabs` or `mirelo`). Providers without support return a 400 error. See the [Audio Example](./examples/audio/) for sound effects, video scoring and music.
 
 ### Proxy Requests
@@ -669,6 +677,7 @@ For more detailed examples and use cases, check out the [examples directory](./e
 - **[Images Example](./examples/images/)** - Image generation and editing via the Images API
 - **[Decisions Example](./examples/decisions/)** - Answering questions about evidence via the Decisions API
 - **[Audio Example](./examples/audio/)** - Speech, sound effects, video scoring and music via the Audio API
+- **[Transcriptions Example](./examples/transcriptions/)** - Speech-to-text with the local whisper engine via the Audio API
 - **[Tools Example](./examples/tools/)** - Function calling and tool usage
 - **[Messages Example](./examples/messages/)** - Anthropic-compatible Messages API usage
 - **[Responses Example](./examples/responses/)** - OpenAI-compatible Responses API usage
