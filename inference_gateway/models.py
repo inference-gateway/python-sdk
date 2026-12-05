@@ -30,6 +30,7 @@ class Provider(
             "zai",
             "webwright",
             "mirelo",
+            "local",
         ]
     ]
 ):
@@ -52,7 +53,15 @@ class Provider(
         "zai",
         "webwright",
         "mirelo",
+        "local",
     ]
+    """
+    The provider a request is routed to, or that serves a model. `local`
+    is the gateway itself: its built-in engines are listed as
+    `local/<engine>` models and it is never configured - it has no API URL,
+    no API key and no entry in `x-provider-configs`.
+
+    """
 
 
 class ProviderSpecificResponse(BaseModel):
@@ -456,7 +465,7 @@ class Modality(RootModel[Literal["text", "image", "audio", "video", "decisions"]
 
 class ModelModalities(BaseModel):
     """
-    The input and output modalities of a model, mirroring the models.dev dataset shape. Vision models accept `image` in `input`; image-generation models list `image` in `output` - when `output` carries `image` but not `text`, the model only generates images and cannot chat. Decision models list `decisions` in `output`: they answer the Decisions API (`POST /decisions`) with typed, probability-weighted answers, the same value llama.cpp advertises as `output_modalities` on its models listing.
+    The input and output modalities of a model, mirroring the models.dev dataset shape. Vision models accept `image` in `input`; image-generation models list `image` in `output` - when `output` carries `image` but not `text`, the model only generates images and cannot chat. Decision models list `decisions` in `output`: they answer the Decisions API (`POST /decisions`) with typed, probability-weighted answers, the same value llama.cpp advertises as `output_modalities` on its models listing. A model the community tables do not know has unknown modalities: it is listed when no modality filter is set and matches no `input_modalities` or `output_modalities` filter.
     """
 
     model_config = ConfigDict(
@@ -2390,7 +2399,13 @@ class ImageContentPart(BaseModel):
 
 class Model(BaseModel):
     """
-    Common model information
+    Common model information. The gateway's built-in engines appear as
+    models with `served_by: local` and `owned_by: inference-gateway` while
+    their API is enabled: `local/whisper-tiny` (input `audio`, output
+    `text`) with `TRANSCRIPTIONS_ENABLED`, `local/qwen3-tts` (input `text`,
+    output `audio`) with `AUDIO_ENABLED`, and `local/musetalk` (input
+    `audio` and `image`, output `video`) with `VIDEOS_ENABLED`.
+
     """
 
     model_config = ConfigDict(
