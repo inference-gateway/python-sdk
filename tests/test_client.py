@@ -16,6 +16,7 @@ from inference_gateway.models import (
     CreateChatCompletionRequest,
     CreateChatCompletionResponse,
     CreateChatCompletionStreamResponse,
+    CreateTranscriptionResponseJson,
     Decision,
     ImagesResponse,
     ListModelsResponse,
@@ -1223,6 +1224,56 @@ def test_create_speech(mock_request, client):
         timeout=30.0,
     )
     assert audio == b"\x01\x02fake-mp3-audio"
+
+
+@patch("requests.Session.request")
+def test_create_transcription(mock_request, client):
+    """Test the Audio API (POST /audio/transcriptions) with a JSON response."""
+    mock_response = _response_mock({"text": "Hello world"})
+    mock_response.headers = {"content-type": "application/json"}
+    mock_request.return_value = mock_response
+
+    audio = b"fake-wav-bytes"
+    response = client.create_transcription(
+        audio,
+        "local/whisper-tiny",
+        language="en",
+        response_format="json",
+        timestamp_granularities=["word", "segment"],
+    )
+
+    mock_request.assert_called_once_with(
+        "POST",
+        "http://test-api/v1/audio/transcriptions",
+        params={},
+        files={"file": audio},
+        data={
+            "model": "local/whisper-tiny",
+            "language": "en",
+            "response_format": "json",
+            "timestamp_granularities": ["word", "segment"],
+        },
+        timeout=30.0,
+    )
+    assert isinstance(response, CreateTranscriptionResponseJson)
+    assert response.text == "Hello world"
+
+
+@patch("requests.Session.request")
+def test_create_transcription_text(mock_request, client):
+    """Test the Audio API (POST /audio/transcriptions) with a text/plain response."""
+    mock_response = Mock()
+    mock_response.status_code = 200
+    mock_response.raise_for_status.return_value = None
+    mock_response.headers = {"content-type": "text/plain; charset=utf-8"}
+    mock_response.text = "Hello world\n"
+    mock_request.return_value = mock_response
+
+    response = client.create_transcription(
+        b"fake-wav-bytes", "local/whisper-tiny", response_format="text"
+    )
+
+    assert response == "Hello world\n"
 
 
 @patch("requests.Session.request")

@@ -984,6 +984,141 @@ class CreateSpeechRequest(BaseModel):
     """
 
 
+class CreateTranscriptionRequest(BaseModel):
+    """
+    Request body for transcribing audio via the OpenAI-compatible Audio
+    API.
+
+    """
+
+    model_config = ConfigDict(
+        populate_by_name=True,
+    )
+    file: bytes
+    """
+    The audio file object (not file name) to transcribe, in one of
+    these formats: flac, mp3, mp4, mpeg, mpga, m4a, ogg, wav, or webm.
+    The local engine (`local/whisper-tiny`) reads wav, mp3, flac and
+    ogg.
+    """
+    model: str
+    """
+    Model ID to use for transcription (e.g. `local/whisper-tiny`).
+    Provider models are rejected with `400 Bad Request` until a
+    provider implements transcription.
+    """
+    language: str | None = None
+    """
+    The language of the input audio in ISO-639-1 format (e.g. `en`).
+    Supplying it improves accuracy and latency. Detected when unset.
+    """
+    prompt: str | None = None
+    """
+    An optional text to guide the model's style or continue a previous audio segment. It should match the audio language.
+    """
+    response_format: Literal["json", "text", "srt", "verbose_json", "vtt"] = "json"
+    """
+    The format of the transcription.
+    """
+    temperature: Annotated[float, Field(ge=0.0, le=1.0)] = 0
+    """
+    The sampling temperature, between 0 and 1.
+    """
+    timestamp_granularities: Sequence[Literal["word", "segment"]] | None = None
+    """
+    The timestamp granularities to populate. `response_format` must be
+    `verbose_json` to use them. Segments are populated when unset, and
+    word timestamps add latency. Also accepted as
+    `timestamp_granularities[]`, the name OpenAI's SDKs send.
+    """
+
+
+class CreateTranscriptionResponseJson(BaseModel):
+    """
+    A transcription of the input audio.
+    """
+
+    model_config = ConfigDict(
+        populate_by_name=True,
+    )
+    text: str
+    """
+    The transcribed text.
+    """
+
+
+class TranscriptionWord(BaseModel):
+    """
+    One transcribed word and when it is spoken.
+    """
+
+    model_config = ConfigDict(
+        populate_by_name=True,
+    )
+    word: str
+    """
+    The text content of the word.
+    """
+    start: float
+    """
+    Start time of the word in seconds.
+    """
+    end: float
+    """
+    End time of the word in seconds.
+    """
+
+
+class TranscriptionSegment(BaseModel):
+    """
+    One transcribed segment and when it is spoken.
+    """
+
+    model_config = ConfigDict(
+        populate_by_name=True,
+    )
+    id: int
+    """
+    Unique identifier of the segment.
+    """
+    seek: int
+    """
+    Seek offset of the segment.
+    """
+    start: float
+    """
+    Start time of the segment in seconds.
+    """
+    end: float
+    """
+    End time of the segment in seconds.
+    """
+    text: str
+    """
+    Text content of the segment.
+    """
+    tokens: Sequence[int]
+    """
+    Array of token IDs for the text content.
+    """
+    temperature: float
+    """
+    Temperature parameter used for generating the segment.
+    """
+    avg_logprob: float
+    """
+    Average logprob of the segment. If the value is lower than -1, consider the logprobs failed.
+    """
+    compression_ratio: float
+    """
+    Compression ratio of the segment. If the value is greater than 2.4, consider the compression failed.
+    """
+    no_speech_prob: float
+    """
+    Probability of no speech in the segment. If the value is higher than 1.0 and the `avg_logprob` is below -1, consider this segment silent.
+    """
+
+
 class CreateSFXRequest(BaseModel):
     """
     Request body for generating a non-speech audio clip - a sound effect
@@ -2468,6 +2603,38 @@ class ChatCompletionMessageToolCallChunk(BaseModel):
     """
     function: ChatCompletionMessageToolCallFunction | None = None
     extra_content: ToolCallExtraContent | None = None
+
+
+class CreateTranscriptionResponseVerboseJson(BaseModel):
+    """
+    A transcription of the input audio with its language, its duration and
+    the timestamps asked for in `timestamp_granularities`.
+
+    """
+
+    model_config = ConfigDict(
+        populate_by_name=True,
+    )
+    language: str
+    """
+    The language of the input audio.
+    """
+    duration: float
+    """
+    The duration of the input audio in seconds.
+    """
+    text: str
+    """
+    The transcribed text.
+    """
+    words: Sequence[TranscriptionWord] | None = None
+    """
+    Extracted words and their timestamps.
+    """
+    segments: Sequence[TranscriptionSegment] | None = None
+    """
+    Segments of the transcribed text and their timestamps.
+    """
 
 
 class ResponseInputContentPart(RootModel[ResponseInputText | ResponseInputImage]):
