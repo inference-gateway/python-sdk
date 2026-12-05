@@ -93,6 +93,11 @@ print("All available models:", models)
 # List models for a specific provider
 openai_models = client.list_models(provider="openai")
 print("OpenAI models:", openai_models)
+
+# Discover the built-in models that transcribe audio to text
+transcribers = client.list_models(
+    provider="local", input_modalities=["audio"], output_modalities=["text"]
+)
 ```
 
 ### Listing MCP Tools

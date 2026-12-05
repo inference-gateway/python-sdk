@@ -25,6 +25,7 @@ from inference_gateway.models import (
     MessagesResponse,
     MessagesStreamEvent,
     MessagesTool,
+    Modality,
     Model,
     Provider,
     Response,
@@ -153,6 +154,27 @@ def test_list_models_with_provider(mock_request, client):
     assert len(response.data) == 2
     assert response.data[0].id == "gpt-4"
     assert response.data[1].id == "gpt-3.5-turbo"
+
+
+@patch("requests.Session.request")
+def test_list_models_with_modalities(mock_request, client):
+    """Test listing models filtered by input and output modalities"""
+    mock_response = Mock()
+    mock_response.status_code = 200
+    mock_response.raise_for_status.return_value = None
+    mock_response.json.return_value = {"provider": "local", "object": "list", "data": []}
+    mock_request.return_value = mock_response
+
+    client.list_models(
+        provider="local", input_modalities=[Modality("audio")], output_modalities=["text"]
+    )
+
+    mock_request.assert_called_once_with(
+        "GET",
+        "http://test-api/v1/models",
+        params={"provider": "local", "input_modalities": "audio", "output_modalities": "text"},
+        timeout=30.0,
+    )
 
 
 @patch("requests.Session.request")

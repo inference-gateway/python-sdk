@@ -35,6 +35,7 @@ from inference_gateway.models import (
     MessagesResponse,
     MessagesStreamEvent,
     MessagesTool,
+    Modality,
     OAuthProtectedResourceMetadata,
     Provider,
     Response,
@@ -204,6 +205,8 @@ class InferenceGatewayClient:
         self,
         provider: Optional[Union[Provider, str]] = None,
         include: Optional[List[str]] = None,
+        input_modalities: Optional[List[Union[Modality, str]]] = None,
+        output_modalities: Optional[List[Union[Modality, str]]] = None,
     ) -> ListModelsResponse:
         """List all available language models.
 
@@ -211,6 +214,8 @@ class InferenceGatewayClient:
             provider: Optional provider to filter models
             include: Optional list of additional metadata to include.
                 Supported values: "context_window", "pricing", "modalities".
+            input_modalities: Only models whose input modalities contain every value
+            output_modalities: Only models whose output modalities contain every value
 
         Returns:
             ListModelsResponse: List of available models
@@ -229,11 +234,21 @@ class InferenceGatewayClient:
         if include:
             params["include"] = ",".join(include)
 
+        if input_modalities:
+            params["input_modalities"] = self._join_modalities(input_modalities)
+
+        if output_modalities:
+            params["output_modalities"] = self._join_modalities(output_modalities)
+
         try:
             response = self._make_request("GET", url, params=params)
             return ListModelsResponse.model_validate(response.json())
         except ValidationError as e:
             raise InferenceGatewayValidationError(f"Response validation failed: {e}")
+
+    @staticmethod
+    def _join_modalities(modalities: List[Union[Modality, str]]) -> str:
+        return ",".join(m.root if isinstance(m, Modality) else str(m) for m in modalities)
 
     @property
     def _root_url(self) -> str:
