@@ -1,3 +1,14 @@
+## [0.27.0](https://github.com/inference-gateway/python-sdk/compare/v0.26.0...v0.27.0) (2026-12-05)
+
+### ✨ Features
+
+* sync generated types with schemas v1.15.1 ([#184](https://github.com/inference-gateway/python-sdk/issues/184)) ([758f95f](https://github.com/inference-gateway/python-sdk/commit/758f95f1585954a3795d7323b431c5c4f595f345))
+* sync schemas v1.16.0 and add create_transcription ([#185](https://github.com/inference-gateway/python-sdk/issues/185)) ([366f338](https://github.com/inference-gateway/python-sdk/commit/366f338480e9df258381eea1e12588217cc1fb68))
+
+### 👷 CI
+
+* **deps:** bump actions/create-github-app-token ([#183](https://github.com/inference-gateway/python-sdk/issues/183)) ([eda7728](https://github.com/inference-gateway/python-sdk/commit/eda77286f1869ce25d533a2dafd3208472476bd6))
+
 ## [0.26.0](https://github.com/inference-gateway/python-sdk/compare/v0.25.0...v0.26.0) (2026-11-17)
 
 ### ✨ Features
