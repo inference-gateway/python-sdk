@@ -139,7 +139,6 @@ class InferenceGatewayClient:
         else:
             self.session = requests.Session()
             self.session.headers.update(headers)
-            self._timeout = timeout
 
     def __enter__(self) -> "InferenceGatewayClient":
         """Context manager entry."""
@@ -151,9 +150,9 @@ class InferenceGatewayClient:
 
     def close(self) -> None:
         """Close the HTTP client."""
-        if self.use_httpx and hasattr(self, "client"):
+        if self.use_httpx:
             self.client.close()
-        elif hasattr(self, "session"):
+        else:
             self.session.close()
 
     def _api_error(
@@ -186,16 +185,10 @@ class InferenceGatewayClient:
             if self.use_httpx:
                 response = self.client.request(method, url, **kwargs)
             else:
-                if "timeout" not in kwargs and hasattr(self, "_timeout"):
-                    kwargs["timeout"] = self._timeout
+                kwargs.setdefault("timeout", self.timeout)
                 response = self.session.request(method, url, **kwargs)
-
-            if response is not None:
-                response.raise_for_status()
-                return response
-            else:
-                raise InferenceGatewayError("No response received")
-
+            response.raise_for_status()
+            return response
         except (requests.HTTPError, httpx.HTTPStatusError) as e:
             raise self._api_error(e, response) from e
         except (requests.RequestException, httpx.RequestError) as e:
@@ -521,7 +514,7 @@ class InferenceGatewayClient:
                         params=params,
                         json=request.model_dump(exclude_none=True, exclude_unset=True),
                         stream=True,
-                        timeout=self._timeout,
+                        timeout=self.timeout,
                     )
                     requests_response.raise_for_status()
                     yield from self._process_stream_response(requests_response)
@@ -745,7 +738,7 @@ class InferenceGatewayClient:
                         params=params,
                         json=request.model_dump(exclude_none=True, exclude_unset=True),
                         stream=True,
-                        timeout=self._timeout,
+                        timeout=self.timeout,
                     )
                     requests_response.raise_for_status()
                     yield from self._process_responses_stream(requests_response)
@@ -1350,7 +1343,7 @@ class InferenceGatewayClient:
                         params=params,
                         json=request.model_dump(exclude_none=True, exclude_unset=True),
                         stream=True,
-                        timeout=self._timeout,
+                        timeout=self.timeout,
                     )
                     requests_response.raise_for_status()
                     yield from self._process_messages_stream(requests_response)
