@@ -416,22 +416,11 @@ class InferenceGatewayClient:
             params["provider"] = provider_value
 
         try:
-            request_data = {
-                "model": model,
-                "messages": [msg.model_dump(exclude_none=True) for msg in messages],
-                "stream": stream,
-            }
-
-            if max_tokens is not None:
-                request_data["max_tokens"] = max_tokens
-            if tools:
-                request_data["tools"] = [tool.model_dump(exclude_none=True) for tool in tools]
-            if reasoning_format is not None:
-                request_data["reasoning_format"] = reasoning_format
-
-            request_data.update(kwargs)
-
-            request = CreateChatCompletionRequest.model_validate(request_data)
+            request = CreateChatCompletionRequest.model_validate(
+                self._build_chat_completion_request(
+                    model, messages, max_tokens, tools, reasoning_format, kwargs, stream=stream
+                )
+            )
 
             response = self._make_request(
                 "POST",
@@ -481,22 +470,11 @@ class InferenceGatewayClient:
             params["provider"] = provider_value
 
         try:
-            request_data = {
-                "model": model,
-                "messages": [msg.model_dump(exclude_none=True) for msg in messages],
-                "stream": True,
-            }
-
-            if max_tokens is not None:
-                request_data["max_tokens"] = max_tokens
-            if tools:
-                request_data["tools"] = [tool.model_dump(exclude_none=True) for tool in tools]
-            if reasoning_format is not None:
-                request_data["reasoning_format"] = reasoning_format
-
-            request_data.update(kwargs)
-
-            request = CreateChatCompletionRequest.model_validate(request_data)
+            request = CreateChatCompletionRequest.model_validate(
+                self._build_chat_completion_request(
+                    model, messages, max_tokens, tools, reasoning_format, kwargs, stream=True
+                )
+            )
 
             if self.use_httpx:
                 try:
@@ -640,20 +618,9 @@ class InferenceGatewayClient:
             params["provider"] = provider_value
 
         try:
-            request_data: Dict[str, Any] = {
-                "model": model,
-                "input": input,
-                "stream": False,
-            }
-
-            if max_output_tokens is not None:
-                request_data["max_output_tokens"] = max_output_tokens
-            if tools:
-                request_data["tools"] = [tool.model_dump(exclude_none=True) for tool in tools]
-
-            request_data.update(kwargs)
-
-            request = CreateResponseRequest.model_validate(request_data)
+            request = CreateResponseRequest.model_validate(
+                self._build_response_request(model, input, max_output_tokens, tools, kwargs)
+            )
 
             response = self._make_request(
                 "POST",
@@ -707,20 +674,11 @@ class InferenceGatewayClient:
             params["provider"] = provider_value
 
         try:
-            request_data: Dict[str, Any] = {
-                "model": model,
-                "input": input,
-                "stream": True,
-            }
-
-            if max_output_tokens is not None:
-                request_data["max_output_tokens"] = max_output_tokens
-            if tools:
-                request_data["tools"] = [tool.model_dump(exclude_none=True) for tool in tools]
-
-            request_data.update(kwargs)
-
-            request = CreateResponseRequest.model_validate(request_data)
+            request = CreateResponseRequest.model_validate(
+                self._build_response_request(
+                    model, input, max_output_tokens, tools, kwargs, stream=True
+                )
+            )
 
             if self.use_httpx:
                 try:
@@ -1382,6 +1340,57 @@ class InferenceGatewayClient:
 
         if system is not None:
             request_data["system"] = system
+        if tools:
+            request_data["tools"] = [tool.model_dump(exclude_none=True) for tool in tools]
+
+        request_data.update(kwargs)
+        return request_data
+
+    @staticmethod
+    def _build_chat_completion_request(
+        model: str,
+        messages: List[Message],
+        max_tokens: Optional[int],
+        tools: Optional[List[ChatCompletionTool]],
+        reasoning_format: Optional[str],
+        kwargs: Dict[str, Any],
+        stream: bool = False,
+    ) -> Dict[str, Any]:
+        """Assemble the request payload shared by create_chat_completion[_stream]."""
+        request_data: Dict[str, Any] = {
+            "model": model,
+            "messages": [msg.model_dump(exclude_none=True) for msg in messages],
+            "stream": stream,
+        }
+
+        if max_tokens is not None:
+            request_data["max_tokens"] = max_tokens
+        if tools:
+            request_data["tools"] = [tool.model_dump(exclude_none=True) for tool in tools]
+        if reasoning_format is not None:
+            request_data["reasoning_format"] = reasoning_format
+
+        request_data.update(kwargs)
+        return request_data
+
+    @staticmethod
+    def _build_response_request(
+        model: str,
+        input: Union[str, List[ResponseInputItem], List[Dict[str, Any]]],
+        max_output_tokens: Optional[int],
+        tools: Optional[List[ResponseTool]],
+        kwargs: Dict[str, Any],
+        stream: bool = False,
+    ) -> Dict[str, Any]:
+        """Assemble the request payload shared by create_response[_stream]."""
+        request_data: Dict[str, Any] = {
+            "model": model,
+            "input": input,
+            "stream": stream,
+        }
+
+        if max_output_tokens is not None:
+            request_data["max_output_tokens"] = max_output_tokens
         if tools:
             request_data["tools"] = [tool.model_dump(exclude_none=True) for tool in tools]
 
