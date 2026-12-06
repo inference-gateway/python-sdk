@@ -6,7 +6,7 @@ supporting multiple AI providers with a unified interface.
 
 import base64
 import json
-from typing import Any, Dict, Generator, List, Optional, Type, Union
+from typing import Any, Callable, Dict, Generator, Iterator, List, Optional, Type, TypeVar, Union
 
 import httpx
 import requests
@@ -47,6 +47,8 @@ from inference_gateway.models import (
 
 MCP_PROTOCOL_VERSION = "2026-07-28"
 _MCP_META_PREFIX = "io.modelcontextprotocol/"
+
+T = TypeVar("T")
 
 
 class InferenceGatewayError(Exception):
@@ -218,11 +220,7 @@ class InferenceGatewayClient:
             InferenceGatewayValidationError: If response validation fails
         """
         url = f"{self.base_url}/models"
-        params = {}
-
-        if provider:
-            provider_value = provider.root if hasattr(provider, "root") else str(provider)
-            params["provider"] = provider_value
+        params = self._provider_params(provider)
 
         if include:
             params["include"] = ",".join(include)
@@ -242,6 +240,16 @@ class InferenceGatewayClient:
     @staticmethod
     def _join_modalities(modalities: List[Union[Modality, str]]) -> str:
         return ",".join(m.root if isinstance(m, Modality) else str(m) for m in modalities)
+
+    @staticmethod
+    def _provider_id(provider: Union[Provider, str]) -> str:
+        """Return the provider's wire id, unwrapping the `Provider` root model."""
+        return provider.root if isinstance(provider, Provider) else str(provider)
+
+    @classmethod
+    def _provider_params(cls, provider: Optional[Union[Provider, str]]) -> Dict[str, str]:
+        """Render the optional provider as the `provider` query parameter."""
+        return {"provider": cls._provider_id(provider)} if provider else {}
 
     @property
     def _root_url(self) -> str:
@@ -350,27 +358,6 @@ class InferenceGatewayClient:
         except ValidationError as e:
             raise InferenceGatewayValidationError(f"Response validation failed: {e}")
 
-    def _parse_json_line(self, line: bytes) -> Dict[str, Any]:
-        """Parse a single JSON line into a dictionary.
-
-        Args:
-            line: JSON line as bytes
-
-        Returns:
-            Dict[str, Any]: Parsed JSON data
-
-        Raises:
-            InferenceGatewayValidationError: If JSON parsing fails
-        """
-        try:
-            decoded_line = line.decode("utf-8")
-            result: Dict[str, Any] = json.loads(decoded_line)
-            return result
-        except UnicodeDecodeError as e:
-            raise InferenceGatewayValidationError(f"Invalid UTF-8 encoding: {line!r}")
-        except json.JSONDecodeError as e:
-            raise InferenceGatewayValidationError(f"Invalid JSON response: {decoded_line}")
-
     def create_chat_completion(
         self,
         model: str,
@@ -402,29 +389,14 @@ class InferenceGatewayClient:
             InferenceGatewayValidationError: If request/response validation fails
         """
         url = f"{self.base_url}/chat/completions"
-        params = {}
-
-        if provider:
-            provider_value = provider.root if hasattr(provider, "root") else str(provider)
-            params["provider"] = provider_value
+        params = self._provider_params(provider)
 
         try:
-            request_data = {
-                "model": model,
-                "messages": [msg.model_dump(exclude_none=True) for msg in messages],
-                "stream": stream,
-            }
-
-            if max_tokens is not None:
-                request_data["max_tokens"] = max_tokens
-            if tools:
-                request_data["tools"] = [tool.model_dump(exclude_none=True) for tool in tools]
-            if reasoning_format is not None:
-                request_data["reasoning_format"] = reasoning_format
-
-            request_data.update(kwargs)
-
-            request = CreateChatCompletionRequest.model_validate(request_data)
+            request = CreateChatCompletionRequest.model_validate(
+                self._build_chat_completion_request(
+                    model, messages, max_tokens, tools, reasoning_format, kwargs, stream=stream
+                )
+            )
 
             response = self._make_request(
                 "POST",
@@ -467,64 +439,59 @@ class InferenceGatewayClient:
             InferenceGatewayValidationError: If request validation fails
         """
         url = f"{self.base_url}/chat/completions"
-        params = {}
-
-        if provider:
-            provider_value = provider.root if hasattr(provider, "root") else str(provider)
-            params["provider"] = provider_value
+        params = self._provider_params(provider)
 
         try:
-            request_data = {
-                "model": model,
-                "messages": [msg.model_dump(exclude_none=True) for msg in messages],
-                "stream": True,
-            }
+            request = CreateChatCompletionRequest.model_validate(
+                self._build_chat_completion_request(
+                    model, messages, max_tokens, tools, reasoning_format, kwargs, stream=True
+                )
+            )
 
-            if max_tokens is not None:
-                request_data["max_tokens"] = max_tokens
-            if tools:
-                request_data["tools"] = [tool.model_dump(exclude_none=True) for tool in tools]
-            if reasoning_format is not None:
-                request_data["reasoning_format"] = reasoning_format
-
-            request_data.update(kwargs)
-
-            request = CreateChatCompletionRequest.model_validate(request_data)
-
-            if self.use_httpx:
-                try:
-                    with self.client.stream(
-                        "POST",
-                        url,
-                        params=params,
-                        json=request.model_dump(exclude_none=True, exclude_unset=True),
-                    ) as response:
-                        try:
-                            response.raise_for_status()
-                        except httpx.HTTPStatusError as e:
-                            response.read()
-                            raise self._api_error(e, response) from e
-                        yield from self._process_stream_response(response)
-                except httpx.RequestError as e:
-                    raise InferenceGatewayError(f"Request failed: {str(e)}") from e
-            else:
-                try:
-                    requests_response = self.session.post(
-                        url,
-                        params=params,
-                        json=request.model_dump(exclude_none=True, exclude_unset=True),
-                        stream=True,
-                        timeout=self.timeout,
-                    )
-                    requests_response.raise_for_status()
-                    yield from self._process_stream_response(requests_response)
-                except requests.HTTPError as e:
-                    raise self._api_error(e, requests_response) from e
-                except requests.RequestException as e:
-                    raise InferenceGatewayError(f"Request failed: {str(e)}") from e
+            yield from self._post_stream(
+                url,
+                params,
+                request.model_dump(exclude_none=True, exclude_unset=True),
+                self._process_stream_response,
+            )
 
         except ValidationError as e:
             raise InferenceGatewayValidationError(f"Request validation failed: {e}")
+
+    def _post_stream(
+        self,
+        url: str,
+        params: Dict[str, str],
+        body: Dict[str, Any],
+        parse: Callable[[Union[requests.Response, httpx.Response]], Iterator[T]],
+    ) -> Generator[T, None, None]:
+        """POST a streaming request on the configured backend and yield parsed events."""
+        if self.use_httpx:
+            try:
+                with self.client.stream("POST", url, params=params, json=body) as response:
+                    try:
+                        response.raise_for_status()
+                    except httpx.HTTPStatusError as e:
+                        response.read()
+                        raise self._api_error(e, response) from e
+                    yield from parse(response)
+            except httpx.RequestError as e:
+                raise InferenceGatewayError(f"Request failed: {str(e)}") from e
+        else:
+            try:
+                requests_response = self.session.post(
+                    url,
+                    params=params,
+                    json=body,
+                    stream=True,
+                    timeout=self.timeout,
+                )
+                requests_response.raise_for_status()
+                yield from parse(requests_response)
+            except requests.HTTPError as e:
+                raise self._api_error(e, requests_response) from e
+            except requests.RequestException as e:
+                raise InferenceGatewayError(f"Request failed: {str(e)}") from e
 
     def _process_stream_response(
         self, response: Union[requests.Response, httpx.Response]
@@ -555,11 +522,7 @@ class InferenceGatewayClient:
             elif line_bytes.strip() == b"":
                 continue
             else:
-                try:
-                    parsed_data = self._parse_json_line(line_bytes)
-                    yield SSEvent(event="content-delta", data=json.dumps(parsed_data))
-                except Exception:
-                    yield SSEvent(event="content-delta", data=line_bytes.decode("utf-8"))
+                yield SSEvent(event="content-delta", data=line_bytes.decode("utf-8"))
 
     def _iter_sse_payloads(
         self, response: Union[requests.Response, httpx.Response]
@@ -626,27 +589,12 @@ class InferenceGatewayClient:
             InferenceGatewayValidationError: If request/response validation fails
         """
         url = f"{self.base_url}/responses"
-        params = {}
-
-        if provider:
-            provider_value = provider.root if hasattr(provider, "root") else str(provider)
-            params["provider"] = provider_value
+        params = self._provider_params(provider)
 
         try:
-            request_data: Dict[str, Any] = {
-                "model": model,
-                "input": input,
-                "stream": False,
-            }
-
-            if max_output_tokens is not None:
-                request_data["max_output_tokens"] = max_output_tokens
-            if tools:
-                request_data["tools"] = [tool.model_dump(exclude_none=True) for tool in tools]
-
-            request_data.update(kwargs)
-
-            request = CreateResponseRequest.model_validate(request_data)
+            request = CreateResponseRequest.model_validate(
+                self._build_response_request(model, input, max_output_tokens, tools, kwargs)
+            )
 
             response = self._make_request(
                 "POST",
@@ -693,59 +641,21 @@ class InferenceGatewayClient:
             InferenceGatewayValidationError: If request or event validation fails
         """
         url = f"{self.base_url}/responses"
-        params = {}
-
-        if provider:
-            provider_value = provider.root if hasattr(provider, "root") else str(provider)
-            params["provider"] = provider_value
+        params = self._provider_params(provider)
 
         try:
-            request_data: Dict[str, Any] = {
-                "model": model,
-                "input": input,
-                "stream": True,
-            }
+            request = CreateResponseRequest.model_validate(
+                self._build_response_request(
+                    model, input, max_output_tokens, tools, kwargs, stream=True
+                )
+            )
 
-            if max_output_tokens is not None:
-                request_data["max_output_tokens"] = max_output_tokens
-            if tools:
-                request_data["tools"] = [tool.model_dump(exclude_none=True) for tool in tools]
-
-            request_data.update(kwargs)
-
-            request = CreateResponseRequest.model_validate(request_data)
-
-            if self.use_httpx:
-                try:
-                    with self.client.stream(
-                        "POST",
-                        url,
-                        params=params,
-                        json=request.model_dump(exclude_none=True, exclude_unset=True),
-                    ) as response:
-                        try:
-                            response.raise_for_status()
-                        except httpx.HTTPStatusError as e:
-                            response.read()
-                            raise self._api_error(e, response) from e
-                        yield from self._process_responses_stream(response)
-                except httpx.RequestError as e:
-                    raise InferenceGatewayError(f"Request failed: {str(e)}") from e
-            else:
-                try:
-                    requests_response = self.session.post(
-                        url,
-                        params=params,
-                        json=request.model_dump(exclude_none=True, exclude_unset=True),
-                        stream=True,
-                        timeout=self.timeout,
-                    )
-                    requests_response.raise_for_status()
-                    yield from self._process_responses_stream(requests_response)
-                except requests.HTTPError as e:
-                    raise self._api_error(e, requests_response) from e
-                except requests.RequestException as e:
-                    raise InferenceGatewayError(f"Request failed: {str(e)}") from e
+            yield from self._post_stream(
+                url,
+                params,
+                request.model_dump(exclude_none=True, exclude_unset=True),
+                self._process_responses_stream,
+            )
 
         except ValidationError as e:
             raise InferenceGatewayValidationError(f"Request validation failed: {e}")
@@ -783,11 +693,7 @@ class InferenceGatewayClient:
             InferenceGatewayValidationError: If request/response validation fails
         """
         url = f"{self.base_url}/messages"
-        params = {}
-
-        if provider:
-            provider_value = provider.root if hasattr(provider, "root") else str(provider)
-            params["provider"] = provider_value
+        params = self._provider_params(provider)
 
         try:
             request = CreateMessagesRequest.model_validate(
@@ -839,11 +745,7 @@ class InferenceGatewayClient:
             InferenceGatewayValidationError: If request/response validation fails
         """
         url = f"{self.base_url}/images/generations"
-        params = {}
-
-        if provider:
-            provider_value = provider.root if hasattr(provider, "root") else str(provider)
-            params["provider"] = provider_value
+        params = self._provider_params(provider)
 
         try:
             request_data: Dict[str, Any] = {"prompt": prompt}
@@ -890,11 +792,7 @@ class InferenceGatewayClient:
         InferenceGatewayValidationError on request/response validation failure.
         """
         url = f"{self.base_url}/decisions"
-        params = {}
-
-        if provider:
-            provider_value = provider.root if hasattr(provider, "root") else str(provider)
-            params["provider"] = provider_value
+        params = self._provider_params(provider)
 
         try:
             request_data: Dict[str, Any] = {
@@ -957,11 +855,7 @@ class InferenceGatewayClient:
             InferenceGatewayValidationError: If response validation fails
         """
         url = f"{self.base_url}/images/edits"
-        params = {}
-
-        if provider:
-            provider_value = provider.root if hasattr(provider, "root") else str(provider)
-            params["provider"] = provider_value
+        params = self._provider_params(provider)
 
         files: Dict[str, Any] = {"image": image}
         if mask is not None:
@@ -1026,11 +920,7 @@ class InferenceGatewayClient:
             InferenceGatewayValidationError: If response validation fails
         """
         url = f"{self.base_url}/audio/transcriptions"
-        params = {}
-
-        if provider:
-            provider_value = provider.root if hasattr(provider, "root") else str(provider)
-            params["provider"] = provider_value
+        params = self._provider_params(provider)
 
         files: Dict[str, Any] = {"file": file}
 
@@ -1097,11 +987,7 @@ class InferenceGatewayClient:
             InferenceGatewayValidationError: If request validation fails
         """
         url = f"{self.base_url}/audio/speech"
-        params = {}
-
-        if provider:
-            provider_value = provider.root if hasattr(provider, "root") else str(provider)
-            params["provider"] = provider_value
+        params = self._provider_params(provider)
 
         try:
             request_data: Dict[str, Any] = {"model": model, "input": input, "voice": voice}
@@ -1252,11 +1138,7 @@ class InferenceGatewayClient:
         provider: Optional[Union[Provider, str]],
     ) -> bytes:
         """Validate an audio request body, POST it and return the raw audio bytes."""
-        params = {}
-
-        if provider:
-            provider_value = provider.root if hasattr(provider, "root") else str(provider)
-            params["provider"] = provider_value
+        params = self._provider_params(provider)
 
         try:
             request = request_model.model_validate(request_data)
@@ -1307,11 +1189,7 @@ class InferenceGatewayClient:
             InferenceGatewayValidationError: If request or event validation fails
         """
         url = f"{self.base_url}/messages"
-        params = {}
-
-        if provider:
-            provider_value = provider.root if hasattr(provider, "root") else str(provider)
-            params["provider"] = provider_value
+        params = self._provider_params(provider)
 
         try:
             request = CreateMessagesRequest.model_validate(
@@ -1320,37 +1198,12 @@ class InferenceGatewayClient:
                 )
             )
 
-            if self.use_httpx:
-                try:
-                    with self.client.stream(
-                        "POST",
-                        url,
-                        params=params,
-                        json=request.model_dump(exclude_none=True, exclude_unset=True),
-                    ) as response:
-                        try:
-                            response.raise_for_status()
-                        except httpx.HTTPStatusError as e:
-                            response.read()
-                            raise self._api_error(e, response) from e
-                        yield from self._process_messages_stream(response)
-                except httpx.RequestError as e:
-                    raise InferenceGatewayError(f"Request failed: {str(e)}") from e
-            else:
-                try:
-                    requests_response = self.session.post(
-                        url,
-                        params=params,
-                        json=request.model_dump(exclude_none=True, exclude_unset=True),
-                        stream=True,
-                        timeout=self.timeout,
-                    )
-                    requests_response.raise_for_status()
-                    yield from self._process_messages_stream(requests_response)
-                except requests.HTTPError as e:
-                    raise self._api_error(e, requests_response) from e
-                except requests.RequestException as e:
-                    raise InferenceGatewayError(f"Request failed: {str(e)}") from e
+            yield from self._post_stream(
+                url,
+                params,
+                request.model_dump(exclude_none=True, exclude_unset=True),
+                self._process_messages_stream,
+            )
 
         except ValidationError as e:
             raise InferenceGatewayValidationError(f"Request validation failed: {e}")
@@ -1375,6 +1228,57 @@ class InferenceGatewayClient:
 
         if system is not None:
             request_data["system"] = system
+        if tools:
+            request_data["tools"] = [tool.model_dump(exclude_none=True) for tool in tools]
+
+        request_data.update(kwargs)
+        return request_data
+
+    @staticmethod
+    def _build_chat_completion_request(
+        model: str,
+        messages: List[Message],
+        max_tokens: Optional[int],
+        tools: Optional[List[ChatCompletionTool]],
+        reasoning_format: Optional[str],
+        kwargs: Dict[str, Any],
+        stream: bool = False,
+    ) -> Dict[str, Any]:
+        """Assemble the request payload shared by create_chat_completion[_stream]."""
+        request_data: Dict[str, Any] = {
+            "model": model,
+            "messages": [msg.model_dump(exclude_none=True) for msg in messages],
+            "stream": stream,
+        }
+
+        if max_tokens is not None:
+            request_data["max_tokens"] = max_tokens
+        if tools:
+            request_data["tools"] = [tool.model_dump(exclude_none=True) for tool in tools]
+        if reasoning_format is not None:
+            request_data["reasoning_format"] = reasoning_format
+
+        request_data.update(kwargs)
+        return request_data
+
+    @staticmethod
+    def _build_response_request(
+        model: str,
+        input: Union[str, List[ResponseInputItem], List[Dict[str, Any]]],
+        max_output_tokens: Optional[int],
+        tools: Optional[List[ResponseTool]],
+        kwargs: Dict[str, Any],
+        stream: bool = False,
+    ) -> Dict[str, Any]:
+        """Assemble the request payload shared by create_response[_stream]."""
+        request_data: Dict[str, Any] = {
+            "model": model,
+            "input": input,
+            "stream": stream,
+        }
+
+        if max_output_tokens is not None:
+            request_data["max_output_tokens"] = max_output_tokens
         if tools:
             request_data["tools"] = [tool.model_dump(exclude_none=True) for tool in tools]
 
@@ -1408,8 +1312,7 @@ class InferenceGatewayClient:
             InferenceGatewayAPIError: If the API request fails
             ValueError: If an unsupported HTTP method is used
         """
-        provider_value = provider.root if hasattr(provider, "root") else str(provider)
-        url = f"{self._root_url}/proxy/{provider_value}/{path.lstrip('/')}"
+        url = f"{self._root_url}/proxy/{self._provider_id(provider)}/{path.lstrip('/')}"
 
         method = method.upper()
         if method not in ["GET", "POST", "PUT", "DELETE", "PATCH"]:
