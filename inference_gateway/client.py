@@ -363,27 +363,6 @@ class InferenceGatewayClient:
         except ValidationError as e:
             raise InferenceGatewayValidationError(f"Response validation failed: {e}")
 
-    def _parse_json_line(self, line: bytes) -> Dict[str, Any]:
-        """Parse a single JSON line into a dictionary.
-
-        Args:
-            line: JSON line as bytes
-
-        Returns:
-            Dict[str, Any]: Parsed JSON data
-
-        Raises:
-            InferenceGatewayValidationError: If JSON parsing fails
-        """
-        try:
-            decoded_line = line.decode("utf-8")
-            result: Dict[str, Any] = json.loads(decoded_line)
-            return result
-        except UnicodeDecodeError as e:
-            raise InferenceGatewayValidationError(f"Invalid UTF-8 encoding: {line!r}")
-        except json.JSONDecodeError as e:
-            raise InferenceGatewayValidationError(f"Invalid JSON response: {decoded_line}")
-
     def create_chat_completion(
         self,
         model: str,
@@ -560,11 +539,7 @@ class InferenceGatewayClient:
             elif line_bytes.strip() == b"":
                 continue
             else:
-                try:
-                    parsed_data = self._parse_json_line(line_bytes)
-                    yield SSEvent(event="content-delta", data=json.dumps(parsed_data))
-                except Exception:
-                    yield SSEvent(event="content-delta", data=line_bytes.decode("utf-8"))
+                yield SSEvent(event="content-delta", data=line_bytes.decode("utf-8"))
 
     def _iter_sse_payloads(
         self, response: Union[requests.Response, httpx.Response]
