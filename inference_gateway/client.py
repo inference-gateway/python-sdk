@@ -225,11 +225,7 @@ class InferenceGatewayClient:
             InferenceGatewayValidationError: If response validation fails
         """
         url = f"{self.base_url}/models"
-        params = {}
-
-        if provider:
-            provider_value = provider.root if hasattr(provider, "root") else str(provider)
-            params["provider"] = provider_value
+        params = self._provider_params(provider)
 
         if include:
             params["include"] = ",".join(include)
@@ -249,6 +245,16 @@ class InferenceGatewayClient:
     @staticmethod
     def _join_modalities(modalities: List[Union[Modality, str]]) -> str:
         return ",".join(m.root if isinstance(m, Modality) else str(m) for m in modalities)
+
+    @staticmethod
+    def _provider_id(provider: Union[Provider, str]) -> str:
+        """Return the provider's wire id, unwrapping the `Provider` root model."""
+        return provider.root if isinstance(provider, Provider) else str(provider)
+
+    @classmethod
+    def _provider_params(cls, provider: Optional[Union[Provider, str]]) -> Dict[str, str]:
+        """Render the optional provider as the `provider` query parameter."""
+        return {"provider": cls._provider_id(provider)} if provider else {}
 
     @property
     def _root_url(self) -> str:
@@ -409,11 +415,7 @@ class InferenceGatewayClient:
             InferenceGatewayValidationError: If request/response validation fails
         """
         url = f"{self.base_url}/chat/completions"
-        params = {}
-
-        if provider:
-            provider_value = provider.root if hasattr(provider, "root") else str(provider)
-            params["provider"] = provider_value
+        params = self._provider_params(provider)
 
         try:
             request_data = {
@@ -474,11 +476,7 @@ class InferenceGatewayClient:
             InferenceGatewayValidationError: If request validation fails
         """
         url = f"{self.base_url}/chat/completions"
-        params = {}
-
-        if provider:
-            provider_value = provider.root if hasattr(provider, "root") else str(provider)
-            params["provider"] = provider_value
+        params = self._provider_params(provider)
 
         try:
             request_data = {
@@ -633,11 +631,7 @@ class InferenceGatewayClient:
             InferenceGatewayValidationError: If request/response validation fails
         """
         url = f"{self.base_url}/responses"
-        params = {}
-
-        if provider:
-            provider_value = provider.root if hasattr(provider, "root") else str(provider)
-            params["provider"] = provider_value
+        params = self._provider_params(provider)
 
         try:
             request_data: Dict[str, Any] = {
@@ -700,11 +694,7 @@ class InferenceGatewayClient:
             InferenceGatewayValidationError: If request or event validation fails
         """
         url = f"{self.base_url}/responses"
-        params = {}
-
-        if provider:
-            provider_value = provider.root if hasattr(provider, "root") else str(provider)
-            params["provider"] = provider_value
+        params = self._provider_params(provider)
 
         try:
             request_data: Dict[str, Any] = {
@@ -790,11 +780,7 @@ class InferenceGatewayClient:
             InferenceGatewayValidationError: If request/response validation fails
         """
         url = f"{self.base_url}/messages"
-        params = {}
-
-        if provider:
-            provider_value = provider.root if hasattr(provider, "root") else str(provider)
-            params["provider"] = provider_value
+        params = self._provider_params(provider)
 
         try:
             request = CreateMessagesRequest.model_validate(
@@ -846,11 +832,7 @@ class InferenceGatewayClient:
             InferenceGatewayValidationError: If request/response validation fails
         """
         url = f"{self.base_url}/images/generations"
-        params = {}
-
-        if provider:
-            provider_value = provider.root if hasattr(provider, "root") else str(provider)
-            params["provider"] = provider_value
+        params = self._provider_params(provider)
 
         try:
             request_data: Dict[str, Any] = {"prompt": prompt}
@@ -897,11 +879,7 @@ class InferenceGatewayClient:
         InferenceGatewayValidationError on request/response validation failure.
         """
         url = f"{self.base_url}/decisions"
-        params = {}
-
-        if provider:
-            provider_value = provider.root if hasattr(provider, "root") else str(provider)
-            params["provider"] = provider_value
+        params = self._provider_params(provider)
 
         try:
             request_data: Dict[str, Any] = {
@@ -964,11 +942,7 @@ class InferenceGatewayClient:
             InferenceGatewayValidationError: If response validation fails
         """
         url = f"{self.base_url}/images/edits"
-        params = {}
-
-        if provider:
-            provider_value = provider.root if hasattr(provider, "root") else str(provider)
-            params["provider"] = provider_value
+        params = self._provider_params(provider)
 
         files: Dict[str, Any] = {"image": image}
         if mask is not None:
@@ -1033,11 +1007,7 @@ class InferenceGatewayClient:
             InferenceGatewayValidationError: If response validation fails
         """
         url = f"{self.base_url}/audio/transcriptions"
-        params = {}
-
-        if provider:
-            provider_value = provider.root if hasattr(provider, "root") else str(provider)
-            params["provider"] = provider_value
+        params = self._provider_params(provider)
 
         files: Dict[str, Any] = {"file": file}
 
@@ -1104,11 +1074,7 @@ class InferenceGatewayClient:
             InferenceGatewayValidationError: If request validation fails
         """
         url = f"{self.base_url}/audio/speech"
-        params = {}
-
-        if provider:
-            provider_value = provider.root if hasattr(provider, "root") else str(provider)
-            params["provider"] = provider_value
+        params = self._provider_params(provider)
 
         try:
             request_data: Dict[str, Any] = {"model": model, "input": input, "voice": voice}
@@ -1259,11 +1225,7 @@ class InferenceGatewayClient:
         provider: Optional[Union[Provider, str]],
     ) -> bytes:
         """Validate an audio request body, POST it and return the raw audio bytes."""
-        params = {}
-
-        if provider:
-            provider_value = provider.root if hasattr(provider, "root") else str(provider)
-            params["provider"] = provider_value
+        params = self._provider_params(provider)
 
         try:
             request = request_model.model_validate(request_data)
@@ -1314,11 +1276,7 @@ class InferenceGatewayClient:
             InferenceGatewayValidationError: If request or event validation fails
         """
         url = f"{self.base_url}/messages"
-        params = {}
-
-        if provider:
-            provider_value = provider.root if hasattr(provider, "root") else str(provider)
-            params["provider"] = provider_value
+        params = self._provider_params(provider)
 
         try:
             request = CreateMessagesRequest.model_validate(
@@ -1415,8 +1373,7 @@ class InferenceGatewayClient:
             InferenceGatewayAPIError: If the API request fails
             ValueError: If an unsupported HTTP method is used
         """
-        provider_value = provider.root if hasattr(provider, "root") else str(provider)
-        url = f"{self._root_url}/proxy/{provider_value}/{path.lstrip('/')}"
+        url = f"{self._root_url}/proxy/{self._provider_id(provider)}/{path.lstrip('/')}"
 
         method = method.upper()
         if method not in ["GET", "POST", "PUT", "DELETE", "PATCH"]:
