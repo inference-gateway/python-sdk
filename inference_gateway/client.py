@@ -6,7 +6,7 @@ supporting multiple AI providers with a unified interface.
 
 import base64
 import json
-from typing import Any, Dict, Generator, List, Optional, Type, Union
+from typing import Any, Callable, Dict, Generator, Iterator, List, Optional, Type, TypeVar, Union
 
 import httpx
 import requests
@@ -47,6 +47,8 @@ from inference_gateway.models import (
 
 MCP_PROTOCOL_VERSION = "2026-07-28"
 _MCP_META_PREFIX = "io.modelcontextprotocol/"
+
+T = TypeVar("T")
 
 
 class InferenceGatewayError(Exception):
@@ -475,40 +477,50 @@ class InferenceGatewayClient:
 
             request = CreateChatCompletionRequest.model_validate(request_data)
 
-            if self.use_httpx:
-                try:
-                    with self.client.stream(
-                        "POST",
-                        url,
-                        params=params,
-                        json=request.model_dump(exclude_none=True, exclude_unset=True),
-                    ) as response:
-                        try:
-                            response.raise_for_status()
-                        except httpx.HTTPStatusError as e:
-                            response.read()
-                            raise self._api_error(e, response) from e
-                        yield from self._process_stream_response(response)
-                except httpx.RequestError as e:
-                    raise InferenceGatewayError(f"Request failed: {str(e)}") from e
-            else:
-                try:
-                    requests_response = self.session.post(
-                        url,
-                        params=params,
-                        json=request.model_dump(exclude_none=True, exclude_unset=True),
-                        stream=True,
-                        timeout=self._timeout,
-                    )
-                    requests_response.raise_for_status()
-                    yield from self._process_stream_response(requests_response)
-                except requests.HTTPError as e:
-                    raise self._api_error(e, requests_response) from e
-                except requests.RequestException as e:
-                    raise InferenceGatewayError(f"Request failed: {str(e)}") from e
+            yield from self._post_stream(
+                url,
+                params,
+                request.model_dump(exclude_none=True, exclude_unset=True),
+                self._process_stream_response,
+            )
 
         except ValidationError as e:
             raise InferenceGatewayValidationError(f"Request validation failed: {e}")
+
+    def _post_stream(
+        self,
+        url: str,
+        params: Dict[str, str],
+        body: Dict[str, Any],
+        parse: Callable[[Union[requests.Response, httpx.Response]], Iterator[T]],
+    ) -> Generator[T, None, None]:
+        """POST a streaming request on the configured backend and yield parsed events."""
+        if self.use_httpx:
+            try:
+                with self.client.stream("POST", url, params=params, json=body) as response:
+                    try:
+                        response.raise_for_status()
+                    except httpx.HTTPStatusError as e:
+                        response.read()
+                        raise self._api_error(e, response) from e
+                    yield from parse(response)
+            except httpx.RequestError as e:
+                raise InferenceGatewayError(f"Request failed: {str(e)}") from e
+        else:
+            try:
+                requests_response = self.session.post(
+                    url,
+                    params=params,
+                    json=body,
+                    stream=True,
+                    timeout=self._timeout,
+                )
+                requests_response.raise_for_status()
+                yield from parse(requests_response)
+            except requests.HTTPError as e:
+                raise self._api_error(e, requests_response) from e
+            except requests.RequestException as e:
+                raise InferenceGatewayError(f"Request failed: {str(e)}") from e
 
     def _process_stream_response(
         self, response: Union[requests.Response, httpx.Response]
@@ -687,37 +699,12 @@ class InferenceGatewayClient:
 
             request = CreateResponseRequest.model_validate(request_data)
 
-            if self.use_httpx:
-                try:
-                    with self.client.stream(
-                        "POST",
-                        url,
-                        params=params,
-                        json=request.model_dump(exclude_none=True, exclude_unset=True),
-                    ) as response:
-                        try:
-                            response.raise_for_status()
-                        except httpx.HTTPStatusError as e:
-                            response.read()
-                            raise self._api_error(e, response) from e
-                        yield from self._process_responses_stream(response)
-                except httpx.RequestError as e:
-                    raise InferenceGatewayError(f"Request failed: {str(e)}") from e
-            else:
-                try:
-                    requests_response = self.session.post(
-                        url,
-                        params=params,
-                        json=request.model_dump(exclude_none=True, exclude_unset=True),
-                        stream=True,
-                        timeout=self._timeout,
-                    )
-                    requests_response.raise_for_status()
-                    yield from self._process_responses_stream(requests_response)
-                except requests.HTTPError as e:
-                    raise self._api_error(e, requests_response) from e
-                except requests.RequestException as e:
-                    raise InferenceGatewayError(f"Request failed: {str(e)}") from e
+            yield from self._post_stream(
+                url,
+                params,
+                request.model_dump(exclude_none=True, exclude_unset=True),
+                self._process_responses_stream,
+            )
 
         except ValidationError as e:
             raise InferenceGatewayValidationError(f"Request validation failed: {e}")
@@ -1260,37 +1247,12 @@ class InferenceGatewayClient:
                 )
             )
 
-            if self.use_httpx:
-                try:
-                    with self.client.stream(
-                        "POST",
-                        url,
-                        params=params,
-                        json=request.model_dump(exclude_none=True, exclude_unset=True),
-                    ) as response:
-                        try:
-                            response.raise_for_status()
-                        except httpx.HTTPStatusError as e:
-                            response.read()
-                            raise self._api_error(e, response) from e
-                        yield from self._process_messages_stream(response)
-                except httpx.RequestError as e:
-                    raise InferenceGatewayError(f"Request failed: {str(e)}") from e
-            else:
-                try:
-                    requests_response = self.session.post(
-                        url,
-                        params=params,
-                        json=request.model_dump(exclude_none=True, exclude_unset=True),
-                        stream=True,
-                        timeout=self._timeout,
-                    )
-                    requests_response.raise_for_status()
-                    yield from self._process_messages_stream(requests_response)
-                except requests.HTTPError as e:
-                    raise self._api_error(e, requests_response) from e
-                except requests.RequestException as e:
-                    raise InferenceGatewayError(f"Request failed: {str(e)}") from e
+            yield from self._post_stream(
+                url,
+                params,
+                request.model_dump(exclude_none=True, exclude_unset=True),
+                self._process_messages_stream,
+            )
 
         except ValidationError as e:
             raise InferenceGatewayValidationError(f"Request validation failed: {e}")
