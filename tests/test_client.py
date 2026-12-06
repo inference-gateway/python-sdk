@@ -508,6 +508,28 @@ def test_create_chat_completion_stream_openai_format(mock_request, client):
     assert chunk_2_data["choices"][0]["delta"]["content"] == " world!"
 
 
+@patch("requests.Session.request")
+def test_create_chat_completion_stream_bare_json_line(mock_request, client):
+    """Test that a stream line without an SSE prefix is yielded as a content-delta"""
+    import json
+
+    payload = {"choices": [{"delta": {"content": "Héllo"}}], "model": "gpt-4"}
+    mock_response = Mock()
+    mock_response.status_code = 200
+    mock_response.raise_for_status.return_value = None
+    mock_response.iter_lines.return_value = [json.dumps(payload, ensure_ascii=False).encode()]
+    mock_request.return_value = mock_response
+
+    messages = [Message(role="user", content="What's up?")]
+    chunks = list(
+        client.create_chat_completion_stream(model="gpt-4", messages=messages, provider="openai")
+    )
+
+    assert len(chunks) == 1
+    assert chunks[0].event == "content-delta"
+    assert json.loads(chunks[0].data) == payload
+
+
 def test_stream_response_delta_allows_missing_content():
     """The first streaming chunk's delta carries only ``role``, so ``content`` is optional."""
     delta = ChatCompletionStreamResponseDelta.model_validate({"role": "assistant"})
