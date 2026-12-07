@@ -1,3 +1,18 @@
+## [0.28.1](https://github.com/inference-gateway/python-sdk/compare/v0.28.0...v0.28.1) (2026-12-07)
+
+### ♻️ Improvements
+
+* centralize provider query-param coercion in one helper ([#194](https://github.com/inference-gateway/python-sdk/issues/194)) ([b53a3ec](https://github.com/inference-gateway/python-sdk/commit/b53a3ec7145f36dde398a8e0068a30f02fd35b84))
+* drop _parse_json_line from stream fallback ([#196](https://github.com/inference-gateway/python-sdk/issues/196)) ([dfb90dd](https://github.com/inference-gateway/python-sdk/commit/dfb90dde64c71b2c25d4b8777357454c4e0fa5e4))
+* drop duplicate timeout and dead branches in client ([#198](https://github.com/inference-gateway/python-sdk/issues/198)) ([5ad6dff](https://github.com/inference-gateway/python-sdk/commit/5ad6dff9a0bd579d241dc1dc3918c6a4a33df12b))
+* share chat and responses payload builders ([#195](https://github.com/inference-gateway/python-sdk/issues/195)) ([b15b72a](https://github.com/inference-gateway/python-sdk/commit/b15b72a30f4f241efafda2c197e092b589e5c1f4))
+* share one streaming transport helper across stream methods ([#197](https://github.com/inference-gateway/python-sdk/issues/197)) ([3036190](https://github.com/inference-gateway/python-sdk/commit/30361906d575a198dcb0417580870223349402d5))
+
+### 🔧 Miscellaneous
+
+* **deps:** bump flox dependencies to latest ([#187](https://github.com/inference-gateway/python-sdk/issues/187)) ([68ba47a](https://github.com/inference-gateway/python-sdk/commit/68ba47a9cbcffc76eef79f3e769397cd89adf859))
+* sync generated types with schemas v1.17.1 ([#188](https://github.com/inference-gateway/python-sdk/issues/188)) ([96078e2](https://github.com/inference-gateway/python-sdk/commit/96078e274fa091f9a52b2b019d2ac8e6d9e295d2))
+
 ## [0.28.0](https://github.com/inference-gateway/python-sdk/compare/v0.27.0...v0.28.0) (2026-12-05)
 
 ### ✨ Features
