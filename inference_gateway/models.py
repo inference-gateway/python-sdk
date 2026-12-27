@@ -31,6 +31,7 @@ class Provider(
             "webwright",
             "mirelo",
             "local",
+            "greenpt",
         ]
     ]
 ):
@@ -54,6 +55,7 @@ class Provider(
         "webwright",
         "mirelo",
         "local",
+        "greenpt",
     ]
     """
     The provider a request is routed to, or that serves a model. `local`
