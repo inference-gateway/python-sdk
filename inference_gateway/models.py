@@ -1508,9 +1508,9 @@ class ResponseReasoning(BaseModel):
     model_config = ConfigDict(
         populate_by_name=True,
     )
-    effort: Literal["minimal", "low", "medium", "high"] | None = "medium"
+    effort: Literal["none", "minimal", "low", "medium", "high", "xhigh", "max"] | None = "medium"
     """
-    Constrains the effort on reasoning for reasoning models. Reducing effort can result in faster responses and fewer reasoning tokens.
+    Constrains the effort on reasoning for reasoning models. `none` switches reasoning off on models that allow it. Each model supports a subset of the values, and the model's provider rejects a value it does not have. Reducing effort can result in faster responses and fewer reasoning tokens.
 
     """
     summary: Literal["auto", "concise", "detailed"] | None = None
@@ -3074,9 +3074,11 @@ class CreateChatCompletionRequest(BaseModel):
     When specified as raw some reasoning models will output <think /> tags. When specified as parsed the model will output the reasoning under `reasoning` or `reasoning_content` attribute.
 
     """
-    reasoning_effort: Literal["minimal", "low", "medium", "high"] | None = None
+    reasoning_effort: Literal["none", "minimal", "low", "medium", "high", "xhigh", "max"] | None = (
+        None
+    )
     """
-    Constrains effort on reasoning for reasoning models. Currently supported values are `minimal`, `low`, `medium`, and `high`. Reducing reasoning effort can result in faster responses and fewer tokens used on reasoning in a response.
+    Constrains effort on reasoning for reasoning models. `none` switches reasoning off on models that allow it, and the other values run from `minimal` to `max`. Each model supports a subset of them, and the model's provider rejects a value it does not have. Reducing reasoning effort can result in faster responses and fewer tokens used on reasoning in a response.
 
     """
 
