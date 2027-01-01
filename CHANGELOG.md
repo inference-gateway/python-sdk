@@ -1,3 +1,17 @@
+## [0.29.0](https://github.com/inference-gateway/python-sdk/compare/v0.28.1...v0.29.0) (2027-01-01)
+
+### ✨ Features
+
+* sync generated types with schemas v1.19.0 ([#202](https://github.com/inference-gateway/python-sdk/issues/202)) ([1eec921](https://github.com/inference-gateway/python-sdk/commit/1eec921a74fda0a2dbfe00a46111a69e4eb427c5))
+* sync generated types with schemas v1.21.0 ([#204](https://github.com/inference-gateway/python-sdk/issues/204)) ([fc6ce9f](https://github.com/inference-gateway/python-sdk/commit/fc6ce9f6c199f639b9ecb0d95194b211c6b32def))
+
+### 👷 CI
+
+* **deps:** bump actions/create-github-app-token ([#203](https://github.com/inference-gateway/python-sdk/issues/203)) ([8a57ef0](https://github.com/inference-gateway/python-sdk/commit/8a57ef0ea661b83d4532ad42ded0207eba3ced72))
+* **deps:** bump actions/setup-node ([#199](https://github.com/inference-gateway/python-sdk/issues/199)) ([7c40f08](https://github.com/inference-gateway/python-sdk/commit/7c40f0828d53f72dd10e7f924d5e45656e77f63b))
+* **release:** bump semantic-release to 26.0.1 on node 26 ([#200](https://github.com/inference-gateway/python-sdk/issues/200)) ([a0d64b3](https://github.com/inference-gateway/python-sdk/commit/a0d64b3ec093273d71a158c44971b4da208c4633))
+* set up orchestrators from repos.yaml ([#201](https://github.com/inference-gateway/python-sdk/issues/201)) ([f2a1ded](https://github.com/inference-gateway/python-sdk/commit/f2a1dedff9575d4e5ced4b0fdffa9239d3c2766d))
+
 ## [0.28.1](https://github.com/inference-gateway/python-sdk/compare/v0.28.0...v0.28.1) (2026-12-07)
 
 ### ♻️ Improvements
