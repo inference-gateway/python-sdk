@@ -1,3 +1,9 @@
+## [0.30.0](https://github.com/inference-gateway/python-sdk/compare/v0.29.0...v0.30.0) (2027-01-01)
+
+### ✨ Features
+
+* sync generated types with schemas v1.22.0 ([#205](https://github.com/inference-gateway/python-sdk/issues/205)) ([bba2688](https://github.com/inference-gateway/python-sdk/commit/bba26882e4b0bcbf2da5f8b1f57dad3ef042583f))
+
 ## [0.29.0](https://github.com/inference-gateway/python-sdk/compare/v0.28.1...v0.29.0) (2027-01-01)
 
 ### ✨ Features
