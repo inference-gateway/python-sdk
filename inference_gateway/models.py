@@ -32,6 +32,8 @@ class Provider(
             "mirelo",
             "local",
             "greenpt",
+            "martllm",
+            "nexroute",
         ]
     ]
 ):
@@ -56,6 +58,8 @@ class Provider(
         "mirelo",
         "local",
         "greenpt",
+        "martllm",
+        "nexroute",
     ]
     """
     The provider a request is routed to, or that serves a model. `local`
